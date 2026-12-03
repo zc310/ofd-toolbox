@@ -45,6 +45,7 @@ GOROOT 复制 `wasm_exec.js`，最后按各资源的内容哈希重算 `service-
 
 `make help` 列出全部目标。
 
+测试代码仅本地保留，不提交到 Git，也不在 CI 运行。已有本地测试文件时可执行
 回归测试（生成临时样本，在隔离 Worker 中运行真实 WASM）：
 
 ```bash
@@ -111,12 +112,12 @@ cmd/toolbox-wasm/
 
 | workflow | 触发 | 做什么 |
 |----------|------|--------|
-| `.github/workflows/go.yml` | push / PR 到 `main` | 使用最新稳定版 Go，更新 `ofd@main` 并检查 tidy、`go vet`、js/wasm 构建、`make build-wasm`、WASM 回归测试 |
+| `.github/workflows/go.yml` | push / PR 到 `main` | 使用最新稳定版 Go，更新 `ofd@main` 并执行 tidy、`go vet`、js/wasm 构建、`make build-wasm` |
 | `.github/workflows/pages.yml` | `main` 上特定路径变化 / 手动 | 装 binaryen 133、优化构建、发布到 GitHub Pages |
 
-CI 运行已入库的 `cmd/toolbox-wasm/tests/*.test.mjs`，含比较与 WASM 依赖检查。
-`cmd/toolbox-wasm/web/test/` 与 `browser-test/` 目前尚未入库，
-`make test` 中的完整本地测试需要这些文件。
+`cmd/toolbox-wasm/tests/`、`cmd/toolbox-wasm/web/test/`、`browser-test/` 与
+`cmd/make-testdata/` 均已加入忽略规则，测试在本地手动运行。
+`make test` 中的完整本地测试需要这些未入库的文件。
 
 `go.yml` 不装 binaryen——未优化的 WASM 足够证明能编译，而要发布的才是优化过
 的产物。`pages.yml` 装官方 release 的预编译 binaryen，不用 apt 的：noble 源里

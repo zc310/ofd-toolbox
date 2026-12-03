@@ -20,7 +20,8 @@ browser-test/package-lock.json
 # 编辑器
 .idea/
 
-# 测试代码暂不入库
+# 测试代码仅本地保留，不入库
+/cmd/toolbox-wasm/tests/
 /cmd/toolbox-wasm/web/test/
 /browser-test/
 /cmd/make-testdata/
