@@ -42,7 +42,7 @@ func (a *wasmApp) compareDocuments(_ js.Value, args []js.Value) any {
 	}
 	return a.startOutputStream(args, func(ctx context.Context, job *wasmJob) (js.Value, error) {
 		job.report(convertProgress{Phase: "comparing"})
-		report, err := compare.CompareFiles(ctx, inputs, options)
+		report, err := compare.Files(ctx, inputs, options)
 		if err != nil {
 			return js.Undefined(), err
 		}

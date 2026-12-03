@@ -2373,6 +2373,7 @@ function renderAnalysis(report) {
 
   host.append(analyzeHead(report));
   host.append(statRow(report));
+  host.append(reportExportRow(exportAnalysis));
   host.append(sectionTabs(report));
   host.append(sectionBody(report));
   return host;
@@ -2492,22 +2493,6 @@ function sectionTabs(report) {
     bar.append(button);
   }
 
-  const spacer = document.createElement('span');
-  spacer.style.flex = '1';
-  bar.append(spacer);
-
-  for (const format of [
-    { value: 'json', label: '导出 JSON' },
-    { value: 'markdown', label: '导出 Markdown' },
-    { value: 'text', label: '导出文本' },
-  ]) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'ghost';
-    button.textContent = format.label;
-    button.addEventListener('click', () => exportAnalysis(format.value));
-    bar.append(button);
-  }
   return bar;
 }
 
@@ -2563,6 +2548,9 @@ async function exportAnalysis(format) {
   if (!analyzeReportID) {
     showNotice('请先运行一次分析。', true);
     return;
+  }
+  if (['ofd', 'pdf', 'xlsx'].includes(format)) {
+    return exportReportDocument('analyze', analyzeReportID, format);
   }
   try {
     const result = await call('analyzeExport', analyzeReportID, format);
@@ -3393,35 +3381,103 @@ function issueRow(issue) {
 
 /** exportRow 画导出按钮。 */
 function exportRow(report) {
+  return reportExportRow(exportReport);
+}
+
+function reportExportRow(onExport) {
   const row = document.createElement('div');
-  row.className = 'tool-actions';
-  // 不含 XLSX：它要拖 excelize 进 wasm，实测 51.3MB → 61.4MB、gzip 多 2MB。
-  // 对着一张已经在页面上的表格不值这个体积。
+  row.className = 'tool-actions report-export-actions';
   const formats = [
     { value: 'json', label: '导出 JSON' },
     { value: 'markdown', label: '导出 Markdown' },
     { value: 'text', label: '导出文本' },
+    { value: 'ofd', label: '导出 OFD' },
+    { value: 'pdf', label: '导出 PDF' },
+    { value: 'xlsx', label: '导出 XLSX' },
   ];
   for (const format of formats) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'ghost';
     button.textContent = format.label;
-    button.addEventListener('click', () => exportReport(format.value));
+    button.addEventListener('click', () => onExport(format.value));
     row.append(button);
   }
+  row.append(reportFontControl());
   return row;
 }
 
 /** exportReport 导出报告文件。 */
 async function exportReport(format) {
   if (!reportID) return;
+  if (['ofd', 'pdf', 'xlsx'].includes(format)) {
+    return exportReportDocument('validate', reportID, format);
+  }
   try {
     const result = await call('validateExport', reportID, format);
     downloadBlob(new Blob([result.data], { type: result.mime }), result.name);
 
   } catch (error) {
     showNotice(`导出失败：${error.message}`, true);
+  }
+}
+
+// 两类报告共用字体选择；切换章节和问题筛选时保留选择。
+let reportFontFamily = '';
+
+function reportFontControl() {
+  const label = document.createElement('label');
+  label.className = 'report-font-control';
+  const text = document.createElement('span');
+  text.textContent = 'OFD/PDF 字体';
+  const select = document.createElement('select');
+  select.className = 'filter-select';
+  select.dataset.reportFont = '';
+  select.append(optionNode('', '自动选择中文字体'));
+  select.addEventListener('change', () => {
+    reportFontFamily = select.value;
+    for (const other of document.querySelectorAll('[data-report-font]')) {
+      other.value = reportFontFamily;
+    }
+  });
+  label.append(text, select);
+  refreshReportFonts();
+  return label;
+}
+
+async function refreshReportFonts(fonts) {
+  try {
+    fonts ||= (await call('listFallbackFonts')).fonts || [];
+    if (!fonts.some((font) => font.family === reportFontFamily)) reportFontFamily = '';
+    for (const select of document.querySelectorAll('[data-report-font]')) {
+      select.replaceChildren(optionNode('', fonts.length
+        ? '自动选择中文字体' : '请先注册中文字体'));
+      select.title = 'OFD/PDF 报告使用已注册的中文字体；可在右上角「字体」中注册。';
+      for (const font of fonts) select.append(optionNode(font.family, fontDisplayLabel(font)));
+      select.value = reportFontFamily;
+    }
+  } catch (error) {
+    showNotice(`读取报告字体失败：${error.message}`, true);
+  }
+}
+
+async function exportReportDocument(kind, reportId, format) {
+  if (state.busy) return;
+  state.busy = true;
+  setTask(`导出 ${format.toUpperCase()} 报告`, 0, true);
+  try {
+    const result = await convert({
+      command: 'reportExport', kind, reportId, format, font: reportFontFamily,
+    }, (_progress, bytes) => {
+      setTask(`导出 ${format.toUpperCase()} 报告`, 0, true, formatBytes(bytes));
+    });
+    downloadBlob(new Blob([result.blob], { type: result.mime }), result.name);
+    finishTask('报告已导出', formatBytes(result.size));
+  } catch (error) {
+    finishTask(error.code === 'cancelled' ? '已取消导出' : '报告导出失败', error.message);
+    if (error.code !== 'cancelled') showNotice(`导出失败：${error.message}`, true);
+  } finally {
+    state.busy = false;
   }
 }
 
@@ -4667,6 +4723,7 @@ async function syncFallbackFontCount() {
   try {
     const listed = await call('listFallbackFonts');
     state.fallbackFontCount = listed.fonts.length;
+    await refreshReportFonts(listed.fonts);
   } catch (error) {
     // 取不到就保持原值：这只是决定要不要显示提示，不值得把操作判为失败。
   }

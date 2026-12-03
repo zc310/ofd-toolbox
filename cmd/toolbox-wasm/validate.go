@@ -125,13 +125,7 @@ func renderReport(report validator.Report, format string) (name, mime string, da
 	case "text", "txt":
 		err = validator.RenderText(&buffer, report)
 		name, mime = "validation.txt", "text/plain"
-	// 不提供 PDF 与 XLSX：
-	//   PDF 报告要嵌入中文字体，validator 会遍历系统字体目录，而浏览器里
-	//   没有这个目录。font.FindSystemFonts 在这种情况下解引用 nil，WASM
-	//   直接 panic——不是返回 error，是整个实例死掉。界面上不能给一个点
-	//   下去就崩的按钮，要等字体回退做完（addFallbackFont 已有）再接上。
-	//   XLSX 要带 excelize 进来，实测让 wasm 从 51.3MB 涨到 61.4MB、
-	//   gzip 多 2MB。对着一张已经在页面上的表格，值不上这个体积。
+	// OFD/PDF/XLSX 通过 exportReportDocument 分块输出。
 	default:
 		return "", "", nil, fmt.Errorf("不支持的报告格式 %q", format)
 	}

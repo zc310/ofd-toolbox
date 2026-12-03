@@ -98,6 +98,7 @@ func main() {
 	expose("analyzeDocument", app.analyzeDocument)
 	expose("analyzeSection", app.analyzeSection)
 	expose("analyzeExport", app.analyzeExport)
+	expose("exportReportDocument", app.exportReportDocument)
 
 	// 发票批量抽取与报表导出。一次调用出全部结果与金额汇总；导出时按批次
 	// ID 取回，不必重跑一遍抽取。

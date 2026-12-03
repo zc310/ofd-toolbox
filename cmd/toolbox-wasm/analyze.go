@@ -120,8 +120,7 @@ func analysisSection(report analyzer.Report, section string) (any, error) {
 
 // analyzeExport 导出分析报告。
 //
-// 只开放 JSON、Markdown 与文本：PDF 需要系统中文字体，浏览器里没有；
-// XLSX 对分析报告用处不大（表格已在页面上），带着 excelize 进来也不值。
+// JSON、Markdown 与文本直接返回；OFD/PDF/XLSX 走 exportReportDocument 分块输出。
 func (a *wasmApp) analyzeExport(_ js.Value, args []js.Value) any {
 	if len(args) < 1 || args[0].Type() != js.TypeNumber {
 		return errorValue(errors.New("analyzeExport 需要报告 ID"))

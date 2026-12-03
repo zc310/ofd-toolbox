@@ -70,6 +70,7 @@ const STREAM_COMMANDS = {
   invoicePdf: 'mergeInvoicePDF',
   compare: 'compareDocuments',
   compareExport: 'compareExport',
+  reportExport: 'exportReportDocument',
 };
 
 

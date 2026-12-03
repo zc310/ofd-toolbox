@@ -1,5 +1,5 @@
 // compare.CompareFiles 当前只接收路径。把本次输入挂成只读内存文件，供 Go
-// 的 os.Stat / os.Open / ReadAt 使用；不落盘，不修改 wasm_exec.js。
+// 的 os.Stat / os.Open / ReadAt 使用；报告字体也复用此挂载，不落盘。
 (() => {
   const fs = globalThis.fs;
   const files = new Map();
@@ -57,7 +57,31 @@
     };
   }
 
+  function mountFiles(inputs, extension) {
+    const root = `${prefix}${nextMount++}/`;
+    const paths = inputs.map((data, index) => {
+      const path = `${root}${index}.${extension}`;
+      files.set(path, data);
+      return path;
+    });
+    return {
+      paths,
+      release() {
+        for (const path of paths) files.delete(path);
+        for (const [fd, handle] of handles) {
+          if (handle.path.startsWith(root)) handles.delete(fd);
+        }
+      },
+    };
+  }
+
   globalThis.toolboxCompareFS = {
+    mountFont(data) {
+      if (!(data instanceof Uint8Array) || !data.byteLength) {
+        throw new Error('报告字体必须为非空 Uint8Array');
+      }
+      return mountFiles([data], 'ttf');
+    },
     mount(inputs) {
       if (!Array.isArray(inputs) || inputs.length < 2 || inputs.length > 64) {
         throw new Error('比较需要 2–64 个 OFD 文件');
@@ -70,21 +94,7 @@
         total += input.byteLength;
       }
       if (total > 256 * 1024 * 1024) throw new Error('比较输入总大小不能超过 256 MB');
-      const root = `${prefix}${nextMount++}/`;
-      const paths = inputs.map((data, index) => {
-        const path = `${root}${index}.ofd`;
-        files.set(path, data);
-        return path;
-      });
-      return {
-        paths,
-        release() {
-          for (const path of paths) files.delete(path);
-          for (const [fd, handle] of handles) {
-            if (handle.path.startsWith(root)) handles.delete(fd);
-          }
-        },
-      };
+      return mountFiles(inputs, 'ofd');
     },
   };
 })();

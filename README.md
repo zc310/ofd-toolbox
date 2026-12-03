@@ -14,8 +14,8 @@ Service Worker 缓存与界面。
 | 能力 | 说明 |
 |------|------|
 | **格式转换** | OFD 转 PDF、PNG/JPG/TIFF、SVG、EPS、TeX、单文件 HTML、纯文本、Markdown、Word；PDF、PNG/JPG/TIFF、Markdown 转 OFD |
-| **文档校验** | 校验 ZIP、XML、引用关系与 XSD，报告可导出为 JSON / Markdown / 纯文本 |
-| **结构分析** | 页面对象、文字、资源、附件、注解、签名与引用关系概览，分章节展开 |
+| **文档校验** | 校验 ZIP、XML、引用关系与 XSD，报告可导出为 JSON / Markdown / 纯文本 / OFD / PDF / XLSX |
+| **结构分析** | 页面对象、文字、资源、附件、注解、签名与引用关系概览，分章节展开，支持 JSON / Markdown / 纯文本 / OFD / PDF / XLSX 报告 |
 | **多文件比较** | 选择基准 OFD，其他文件分别比较包内文件、XML、页面文字与画面；预览交互式报告，导出 HTML / JSON / Markdown / 纯文本 |
 | **发票抽取** | 批量读取增值税电子发票 OFD，汇总金额并按销售方、票种、开票月份分组，可导出 JSON / CSV / XLSX |
 | **水印** | 在所选页添加、替换或删除文字/图片水印，支持布局、旋转、透明度和字体 |
@@ -45,12 +45,15 @@ GOROOT 复制 `wasm_exec.js`，最后按各资源的内容哈希重算 `service-
 
 `make help` 列出全部目标。
 
-比较功能的回归测试（生成临时样本，在隔离 Worker 中运行真实 WASM）：
+回归测试（生成临时样本，在隔离 Worker 中运行真实 WASM）：
 
 ```bash
 make build-wasm
 node --test cmd/toolbox-wasm/tests/*.test.mjs
 ```
+
+报告的中文 OFD/PDF 测试需要设置 `TEST_FONT=/path/to/chinese.ttf`（也支持 OTF/TTC）；
+未设置时只跳过中文文档导出用例，XLSX、错误处理与取消仍会测试。
 
 ## 架构
 
@@ -61,7 +64,7 @@ cmd/toolbox-wasm/
     ├── index.html  单页，8 个工具 Tab
     ├── app.js      主线程：界面、状态、Worker 消息
     ├── worker.js   Worker：WASM 装载、命令分发、流式产物接收
-    ├── compare-fs.js  比较输入的只读内存文件适配
+    ├── compare-fs.js  比较输入与报告字体的只读内存文件适配
     └── toolbox.wasm  构建产物，50MB 量级，不入库
 ```
 
@@ -124,9 +127,9 @@ CI 运行已入库的 `cmd/toolbox-wasm/tests/*.test.mjs`，含比较与 WASM �
 - **Office 与 HTML 输入不可用。** docx/odt/rtf/wps/pptx/xlsx 和 html/mhtml 依赖
   LibreOffice 或 Chrome 命令行，浏览器里没有。界面仍然接受这些文件并说明缺什么，
   免得用户只能在失败之后才明白原因。
-- **校验与分析报告不提供 XLSX 与 PDF。** PDF 报告要嵌入中文字体，而浏览器里没有
-  系统字体目录。两者可导出 JSON / Markdown / 纯文本。发票报表不受此限，它走
-  ofd 的实现，XLSX 有明细工作表与列宽设置。
+- **校验与分析的 OFD/PDF 报告需要中文字体。** 先在右上角「字体」中注册本机或上传的
+  TTF、OTF、TTC，再自动选用或手动选择报告字体。报告复用 `ofd/pkg/report` 排版，
+  嵌入字体并保留可搜索文字。XLSX 无需注册字体，包含汇总和明细工作表。
 - **WASM 有 63MB。** 发票 XLSX 导出要 excelize 进产物，单独贡献约 12.6MB
   （gzip 多 2.3MB）。首次加载要下载整个模块，之后由 Service Worker 缓存。
 - **OFD 支持范围以 [`zc310/ofd` 的文档为准](https://github.com/zc310/ofd/blob/main/docs/OFD-SUPPORT.md)**，

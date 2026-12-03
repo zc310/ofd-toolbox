@@ -909,6 +909,26 @@ table.report td:nth-child(5) { max-width: 260px; }
   margin-bottom: 14px;
 }
 
+.report-export-actions {
+  align-items: center;
+  margin-bottom: 0;
+}
+
+.report-font-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 12.5px;
+}
+
+.report-font-control span { white-space: nowrap; }
+.report-font-control select {
+  width: 180px;
+  min-width: 0;
+}
+
 .stat-row {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
